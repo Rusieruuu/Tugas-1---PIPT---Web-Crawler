@@ -1,63 +1,69 @@
 import requests
 from bs4 import BeautifulSoup
 
-main_url = "https://news.kompas.com"
+MAIN_URL = "https://bola.kompas.com" #kategori beda permahasiswa
+OUTPUT_FILE = "1_CRAWL_KAYLA.txt" #ganti sesuai nama sendiri
+NIM = "235150200111021" #ganti
 
-response = requests.get(main_url)
-soup = BeautifulSoup(response.text, "html.parser")
 
-links = soup.find_all("a")
+def get_article_links():
+    response = requests.get(MAIN_URL, timeout=10)
+    soup = BeautifulSoup(response.text, "html.parser")
 
-article_links = []
+    links = soup.find_all("a")
+    article_links = []
 
-for link in links:
-    href = link.get("href")
-    
-    if href and "kompas.com/read" in href:
-        if href not in article_links:
-            article_links.append(href)
+    for link in links:
+        href = link.get("href")
+        if href and "kompas.com/read" in href:
+            if href not in article_links:
+                article_links.append(href)
+    return article_links[:25]
 
-article_links = article_links[:25]
 
-file = open("1_CRAWL_KAYLA.txt","w", encoding="ascii", errors="ignore")
-
-count = 1
-
-for url in article_links:
-    
-    article = requests.get(url)
+def extract_article(url):
+    article = requests.get(url, timeout=10)
     soup = BeautifulSoup(article.text, "html.parser")
 
     title = soup.find("h1").text
-
     paragraphs = soup.find_all("p")
 
     text = ""
 
     for p in paragraphs:
         paragraph = p.text.strip()
-
         if (
-           paragraph != title
-           and "Baca juga" not in paragraph
-           and "Copyright" not in paragraph
-          and "Kompas.com" not in paragraph
-          and len(paragraph) > 30
+            paragraph != title
+            and "Baca juga" not in paragraph
+            and "Copyright" not in paragraph
+            and "Kompas.com" not in paragraph
+            and len(paragraph) > 30
         ):
             text += paragraph + "\n"
+    return title, text
 
-    file.write("<DOC>\n")
-    file.write("<ID>KAY-" + str(count) + "</ID>\n")
-    file.write("<NIM>235150200111021</NIM>\n")
-    file.write("<TITLE>" + title + "</TITLE>\n")
-    file.write("<URL>" + url + "</URL>\n")
-    file.write("<TEXT>\n")
-    file.write(text)
-    file.write("</TEXT>\n")
-    file.write("</DOC>\n\n")
 
-    count += 1
+def save_articles():
+    article_links = get_article_links()
 
-file.close()
+    with open(OUTPUT_FILE, "w", encoding="ascii", errors="ignore") as file:
+        for i, url in enumerate(article_links, start=1):
+            try:
+                title, text = extract_article(url)
+                file.write("<DOC>\n")
+                file.write(f"<ID>KAY-{i}</ID>\n")
+                file.write(f"<NIM>{NIM}</NIM>\n")
+                file.write(f"<TITLE>{title}</TITLE>\n")
+                file.write(f"<URL>{url}</URL>\n")
+                file.write("<TEXT>\n")
+                file.write(text)
+                file.write("</TEXT>\n")
+                file.write("</DOC>\n\n")
+            except Exception as e:
+                print(f"Gagal mengambil artikel: {url}")
+                print(e)
+
+
+save_articles()
 
 print("Crawling selesai. 25 artikel berhasil disimpan.")
